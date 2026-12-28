@@ -1,0 +1,94 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Vault;
+use Illuminate\Support\Facades\Hash;
+use MongoDB\Client;
+use Tests\TestCase;
+
+class VaultTest extends TestCase
+{
+    private string $file;
+
+    private string $database;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->file = tempnam(sys_get_temp_dir(), 'owner');
+        $this->database = 'vault_test_'.bin2hex(random_bytes(8));
+        config(['services.vault.owner' => $this->file, 'services.vault.uri' => getenv('VAULT_TEST_URI') ?: 'mongodb://127.0.0.1:27017', 'services.vault.database' => $this->database]);
+        file_put_contents($this->file, Hash::make('fixture-only-secret'));
+    }
+
+    protected function tearDown(): void
+    {
+        unlink($this->file);
+        (new Client(config('services.vault.uri')))->dropDatabase($this->database);
+        parent::tearDown();
+    }
+
+    public function test_owner_can_manage_encrypted_logins(): void
+    {
+        $this->get('/projects')->assertRedirect('/');
+        $this->post('/projects/x/reveal/y')->assertRedirect('/');
+        $this->post('/unlock', ['email' => 'superadmin@360.in', 'password' => 'wrong'])->assertSessionHasErrors('password');
+        $this->post('/unlock', ['password' => 'fixture-only-secret'])->assertSessionHasErrors('password');
+        $this->post('/unlock', ['email' => 'wrong@example.test', 'password' => 'fixture-only-secret'])->assertSessionHasErrors('password');
+        $this->post('/unlock', ['email' => 'superadmin@360.in', 'password' => 'fixture-only-secret'])->assertRedirect('/projects');
+        $data = ['parent' => 'Studio', 'name' => 'Demo', 'frontend' => ['url' => 'https://example.test', 'branch' => 'main', 'platform' => 'Pages'], 'accounts' => [['role' => 'Editor', 'login' => 'demo@example.test', 'password' => ' private value ']]];
+        $this->post('/projects', $data)->assertRedirect('/projects');
+        $this->get('/projects')->assertOk()->assertSee('Studio')->assertSee('demo@example.test')->assertDontSee('private value');
+        $row = (new Client(config('services.vault.uri')))->selectCollection($this->database, 'projects')->findOne();
+        $this->assertStringNotContainsString('private value', $row->payload);
+        $project = app(Vault::class)->all()[0];
+        $key = array_key_first($project['accounts']);
+        $url = '/projects/'.$project['id'];
+        $reveal = $url.'/reveal/'.$key;
+        $data['accounts'] = [$key => ['role' => 'Editor', 'login' => 'updated', 'password' => '']];
+        $data['version'] = 1;
+        $this->post($url, $data)->assertRedirect('/projects');
+        $this->post($reveal)->assertExactJson(['password' => ' private value ']);
+        $this->post($url, $data)->assertStatus(409);
+        $this->delete($url, ['version' => 2])->assertRedirect('/projects');
+        $this->assertSame([], app(Vault::class)->all());
+        $this->post('/lock')->assertRedirect('/');
+        $this->get('/projects')->assertRedirect('/');
+    }
+
+    public function test_examples_and_validation(): void
+    {
+        $this->artisan('vault:examples')->assertSuccessful();
+        $this->artisan('vault:examples')->assertSuccessful();
+        $this->assertCount(8, app(Vault::class)->all());
+        $this->withSession(['owner' => Vault::fingerprint()])->get('/projects')->assertOk()->assertSee('Ecommerce')->assertSee('vendor@glowerora.test');
+        $this->post('/projects', ['frontend' => ['url' => 'javascript:bad'], 'accounts' => [['password' => 'hidden']]])->assertSessionHasErrors(['name', 'frontend.url', 'accounts.0.role'])->assertSessionMissing('_old_input.accounts');
+    }
+
+    public function test_separate_pages_preserve_logins_and_parent_membership(): void
+    {
+        $this->get('/websites/create')->assertRedirect('/');
+        $this->withSession(['owner' => Vault::fingerprint()])->get('/parents/create')->assertOk()->assertSee('Save parent');
+        $this->post('/parents', ['version' => 0, 'name' => 'Team'])->assertRedirect();
+        $vault = app(Vault::class);
+        $key = array_key_first($vault->groups([]));
+        $this->get('/websites/create')->assertOk()->assertSee('Team');
+        $this->post('/projects', ['parent_id' => $key, 'name' => 'Shop'])->assertRedirect();
+        $id = $vault->all()[0]['id'];
+        $url = '/websites/'.$id;
+        $this->get($url.'/roles/create')->assertOk()->assertSee('Save login');
+        $this->post($url.'/roles', ['version' => 1, 'login' => 'user', 'role' => 'Admin', 'password' => 'saved-secret'])->assertRedirect($url.'/edit');
+        $account = array_key_first($vault->find($id)['accounts']);
+        $this->get($url.'/roles/'.$account.'/edit')->assertOk()->assertSee('Reveal')->assertDontSee('saved-secret');
+        $this->post($url.'/roles/'.$account, ['version' => 2, 'login' => 'member', 'role' => 'Manager'])->assertRedirect();
+        $this->get($url.'/edit')->assertOk()->assertSee('member')->assertDontSee('saved-secret');
+        $this->post('/projects/'.$id, ['version' => 3, 'parent_id' => $key, 'name' => 'New Shop'])->assertRedirect();
+        $this->get('/parents/'.$key.'/edit')->assertOk()->assertSee('Team');
+        $this->post('/parents/'.$key, ['version' => 1, 'name' => 'Renamed'])->assertRedirect();
+        $this->get('/projects?group='.$key)->assertOk()->assertSee('Renamed')->assertSee('New Shop')->assertSee('Are you sure you want to sign out?')->assertDontSee('saved-secret');
+        $this->post('/projects/'.$id.'/reveal/'.$account)->assertExactJson(['password' => 'saved-secret']);
+        $this->post($url.'/roles/'.$account, ['version' => 4, 'login' => 'member', 'role' => 'Manager', 'remove' => 1])->assertRedirect();
+        $this->assertSame([], $vault->find($id)['accounts']);
+    }
+}

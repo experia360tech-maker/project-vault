@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+if ! nc -z 127.0.0.1 27017 2>/dev/null; then
+    storage/app/private/mongod --bind_ip 127.0.0.1 --dbpath "$PWD/storage/app/private/mongo" --logpath "$PWD/storage/logs/mongo.log" --fork
+fi
+if [ ! -s storage/app/private/owner.hash ]; then
+    php artisan vault:password
+fi
+exec php artisan serve --host=127.0.0.1 --port=8018 --no-interaction
