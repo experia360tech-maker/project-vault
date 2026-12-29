@@ -14,15 +14,16 @@ use Illuminate\View\View;
 
 class VaultController extends Controller
 {
-    public function unlock(Request $request): RedirectResponse
+    public function unlock(Request $request, Vault $vault): RedirectResponse
     {
+        $owner = $vault->owner();
         $password = $request->input('password');
         $email = $request->input('email');
-        if (! is_string($email) || strcasecmp($email, config('services.vault.email')) !== 0 || ! Vault::owner() || ! is_string($password) || strlen($password) > 72 || ! Hash::check($password, Vault::owner())) {
+        if (! is_string($email) || strcasecmp($email, $owner['email']) !== 0 || ! $owner['hash'] || ! is_string($password) || strlen($password) > 72 || ! Hash::check($password, $owner['hash'])) {
             return to_route('home')->withErrors(['password' => 'Incorrect email or password.']);
         }
         $request->session()->regenerate();
-        $request->session()->put('owner', Vault::fingerprint());
+        $request->session()->put('owner', $owner['fingerprint']);
 
         return to_route('projects');
     }

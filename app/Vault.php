@@ -5,6 +5,7 @@ namespace App;
 use Illuminate\Support\Facades\Crypt;
 use MongoDB\Client;
 use MongoDB\Collection;
+use MongoDB\Database;
 
 class Vault
 {
@@ -12,23 +13,50 @@ class Vault
 
     private Collection $parents;
 
+    private Collection $admins;
+
+    public readonly Database $database;
+
     public function __construct()
     {
-        $client = (new Client(config('services.vault.uri'), ['serverSelectionTimeoutMS' => 3000]));
-        $this->projects = $client->selectCollection(config('services.vault.database'), 'projects');
-        $this->parents = $client->selectCollection(config('services.vault.database'), 'parents');
+        $uri = config('services.vault.uri');
+        $options = ['serverSelectionTimeoutMS' => 6000];
+        $caFile = ini_get('openssl.cafile');
+        if (str_starts_with($uri, 'mongodb+srv://') && $caFile && is_readable($caFile) && stripos($uri, 'tlsCAFile=') === false) {
+            $options['tlsCAFile'] = $caFile;
+        }
+        $this->database = (new Client($uri, $options))->selectDatabase(config('services.vault.database'));
+        $this->projects = $this->database->selectCollection('projects');
+        $this->parents = $this->database->selectCollection('parents');
+        $this->admins = $this->database->selectCollection('vault_admins');
     }
 
-    public static function fingerprint(): string
+    public function hasAdmin(): bool
     {
-        return hash('sha256', config('services.vault.email').'|'.self::owner());
+        return $this->admins->findOne(['_id' => 'owner'], ['projection' => ['_id' => 1]]) !== null;
     }
 
-    public static function owner(): string
+    public function createAdmin(string $email, #[\SensitiveParameter] string $hash): bool
     {
-        $file = config('services.vault.owner', storage_path('app/private/owner.hash'));
+        return $this->admins->updateOne(['_id' => 'owner'], ['$setOnInsert' => [
+            'email' => $email, 'password_hash' => $hash, 'role' => 'super_admin', 'created_at' => now()->timestamp,
+        ]], ['upsert' => true])->getUpsertedCount() === 1;
+    }
 
-        return is_file($file) ? trim(file_get_contents($file)) : '';
+    /** @return array{email:string,hash:string,fingerprint:string} */
+    public function owner(): array
+    {
+        $admin = $this->admins->findOne(['_id' => 'owner']);
+        if ($admin !== null) {
+            $email = $admin->email;
+            $hash = $admin->password_hash;
+        } else {
+            $file = config('services.vault.owner', storage_path('app/private/owner.hash'));
+            $email = config('services.vault.email');
+            $hash = is_file($file) ? trim(file_get_contents($file)) : '';
+        }
+
+        return ['email' => $email, 'hash' => $hash, 'fingerprint' => hash('sha256', $email.'|'.$hash)];
     }
 
     private function decode(object $row): array

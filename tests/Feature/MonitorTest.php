@@ -39,7 +39,7 @@ class MonitorTest extends TestCase
         foreach (['one' => 'Ecommerce', 'two' => 'Ecommerce', 'other' => 'Studio', 'unsafe' => 'Studio'] as $id => $parent) {
             $vault->save($id, ['name' => $id, 'parent' => $parent, 'accounts' => [], 'scheduled' => $id !== 'two', 'backend' => ['url' => $id === 'unsafe' ? 'https://demo.onrender.com@127.0.0.1' : "https://$id.onrender.com"]]);
         }
-        $this->withSession(['owner' => Vault::fingerprint()]);
+        $this->withSession(['owner' => app(Vault::class)->owner()['fingerprint']]);
 
         return app(BackendMonitor::class);
     }

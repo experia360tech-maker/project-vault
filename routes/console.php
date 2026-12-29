@@ -7,7 +7,12 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
-Artisan::command('vault:password', function (): int {
+Artisan::command('vault:password', function (Vault $vault): int {
+    if ($vault->hasAdmin()) {
+        $this->error('The MongoDB admin is active. The legacy password file cannot change this login.');
+
+        return 1;
+    }
     $password = $this->secret('New owner password (12+ characters)');
     if (! is_string($password) || mb_strlen($password) < 12 || strlen($password) > 72 || $password !== $this->secret('Repeat password')) {
         $this->error('Passwords must match and contain 12+ characters, up to 72 bytes.');

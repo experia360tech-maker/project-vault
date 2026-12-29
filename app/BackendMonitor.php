@@ -6,7 +6,6 @@ use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
-use MongoDB\Client;
 use MongoDB\Collection;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
@@ -19,8 +18,7 @@ class BackendMonitor
 
     public function __construct(private Vault $vault)
     {
-        $database = (new Client(config('services.vault.uri'), ['serverSelectionTimeoutMS' => 3000]))
-            ->selectDatabase(config('services.vault.database'));
+        $database = $vault->database;
         $this->checks = $database->selectCollection('backend_checks');
         $this->schedules = $database->selectCollection('backend_schedules');
     }

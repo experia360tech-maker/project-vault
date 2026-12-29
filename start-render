@@ -2,14 +2,16 @@
 set -euo pipefail
 
 : "${APP_KEY:?Missing APP_KEY}" "${MONGODB_URI:?Missing MONGODB_URI}"
-: "${MONGODB_DATABASE:?Missing MONGODB_DATABASE}" "${VAULT_OWNER_HASH:?Missing VAULT_OWNER_HASH}"
+: "${MONGODB_DATABASE:?Missing MONGODB_DATABASE}"
 export APP_URL="${RENDER_EXTERNAL_URL:-${APP_URL:-https://localhost}}"
 sed -i "s/^Listen 80$/Listen ${PORT:-10000}/" /etc/apache2/ports.conf
 sed -i "s/\*:80>/*:${PORT:-10000}>/" /etc/apache2/sites-available/000-default.conf
 
-install -o www-data -g www-data -m 600 /dev/null storage/app/private/owner.hash
-printf '%s' "$VAULT_OWNER_HASH" > storage/app/private/owner.hash
-unset VAULT_OWNER_HASH
+if [ -n "${VAULT_OWNER_HASH:-}" ]; then
+    install -o www-data -g www-data -m 600 /dev/null storage/app/private/owner.hash
+    printf '%s' "$VAULT_OWNER_HASH" > storage/app/private/owner.hash
+    unset VAULT_OWNER_HASH
+fi
 runuser -u www-data -- php artisan package:discover --no-interaction
 apache2ctl configtest
 

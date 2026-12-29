@@ -29,6 +29,33 @@ class VaultTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_super_admin_creation_takes_precedence_over_legacy_login_and_cannot_overwrite(): void
+    {
+        $email = 'admin@example.test';
+        $password = 'fixture-new-admin';
+        $this->artisan('vault:create-admin', ['email' => $email])
+            ->expectsQuestion('New super-admin password', $password)
+            ->expectsQuestion('Confirm password', $password)->assertSuccessful();
+        $vault = app(Vault::class);
+        $admin = $vault->database->vault_admins->findOne(['_id' => 'owner']);
+        $this->assertSame('super_admin', $admin->role);
+        $this->assertTrue(Hash::check($password, $admin->password_hash));
+        $this->assertFalse($vault->createAdmin('other@example.test', Hash::make('different-secret')));
+        $this->artisan('vault:create-admin')->assertFailed();
+        $this->post('/unlock', ['email' => 'superadmin@360.in', 'password' => 'fixture-only-secret'])->assertSessionHasErrors('password');
+        $this->post('/unlock', compact('email', 'password'))->assertRedirect('/projects');
+        $this->get('/projects')->assertOk()->assertSee($email)->assertDontSee($admin->password_hash);
+    }
+
+    public function test_invalid_credentials_never_create_an_admin(): void
+    {
+        $this->artisan('vault:create-admin', ['email' => 'invalid'])->assertFailed();
+        $this->artisan('vault:create-admin')->expectsQuestion('New super-admin password', 'short')->assertFailed();
+        $this->artisan('vault:create-admin')->expectsQuestion('New super-admin password', 'long-test-secret')
+            ->expectsQuestion('Confirm password', 'different-secret')->assertFailed();
+        $this->assertFalse(app(Vault::class)->hasAdmin());
+    }
+
     public function test_owner_can_manage_encrypted_logins(): void
     {
         $this->get('/projects')->assertRedirect('/');
@@ -62,14 +89,14 @@ class VaultTest extends TestCase
         $this->artisan('vault:examples')->assertSuccessful();
         $this->artisan('vault:examples')->assertSuccessful();
         $this->assertCount(8, app(Vault::class)->all());
-        $this->withSession(['owner' => Vault::fingerprint()])->get('/projects')->assertOk()->assertSee('Ecommerce')->assertSee('vendor@glowerora.test')->assertSee('Set password')->assertDontSee('Copy password');
+        $this->withSession(['owner' => app(Vault::class)->owner()['fingerprint']])->get('/projects')->assertOk()->assertSee('Ecommerce')->assertSee('vendor@glowerora.test')->assertSee('Set password')->assertDontSee('Copy password');
         $this->post('/projects', ['frontend' => ['url' => 'javascript:bad'], 'accounts' => [['password' => 'hidden']]])->assertSessionHasErrors(['name', 'frontend.url', 'accounts.0.role'])->assertSessionMissing('_old_input.accounts');
     }
 
     public function test_separate_pages_preserve_logins_and_parent_membership(): void
     {
         $this->get('/websites/create')->assertRedirect('/');
-        $this->withSession(['owner' => Vault::fingerprint()])->get('/parents/create')->assertOk()->assertSee('Save parent');
+        $this->withSession(['owner' => app(Vault::class)->owner()['fingerprint']])->get('/parents/create')->assertOk()->assertSee('Save parent');
         $this->post('/parents', ['version' => 0, 'name' => 'Team'])->assertRedirect();
         $vault = app(Vault::class);
         $key = array_key_first($vault->groups([]));

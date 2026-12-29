@@ -27,7 +27,7 @@
 <a class="side {{ $active===$key?'active':'' }}" href="{{ route('projects',['group'=>$key]) }}"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#folder"/></svg>{{ $group['name'] }}<b>{{ $group['count'] }}</b></a>
 @endforeach
 <a class="side" href="{{ route('parent.create') }}"><svg><use href="#plus"/></svg>New parent</a>
-<div class="profile"><span class="avatar">SA</span><div>Super Admin<small>{{ config('services.vault.email') }}</small></div></div>
+<div class="profile"><span class="avatar">SA</span><div>Super Admin<small>{{ request()->attributes->get('owner_email') }}</small></div></div>
 </aside>
 <div class="workspace">
 <header><nav>
@@ -79,15 +79,11 @@ window.onpageshow=e=>{if(e.persisted)location.reload()}
 @else
 <div class="brand"><svg class="mark"><use href="#logo"/></svg>Project Vault</div>
 <h1>Welcome back</h1>
-@if(App\Vault::owner())
 <p>Sign in to manage your websites and logins.</p>
 <form method="post" action="{{ route('unlock') }}">@csrf
 <label>Email address<input type="email" name="email" autocomplete="username" placeholder="you@example.com" required autofocus></label>
 @include('password-field',['fieldName'=>'password','hint'=>'Enter your password','purpose'=>'current-password'])
 <button class="primary">Sign in <span aria-hidden="true">→</span></button></form>
-@else
-<p>Set your owner password from the project directory.</p><code>php artisan vault:password</code>
-@endif
 </article>
 @endisset
 </main>
