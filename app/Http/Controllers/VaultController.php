@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\BackendMonitor;
 use App\Vault;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -57,7 +58,9 @@ class VaultController extends Controller
         }
         $logins = collect($projects)->sum(fn (array $project): int => count($project['accounts']));
 
-        return view('vault', compact('projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
+        $schedule = $active && $page === 'projects' ? app(BackendMonitor::class)->settings($active) : null;
+
+        return view('vault', compact('schedule', 'projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
     }
 
     public function parent(Request $request, Vault $vault, ?string $id = null): RedirectResponse
@@ -101,15 +104,21 @@ class VaultController extends Controller
             $rules[$side.'.url'] = 'nullable|string|url:http,https|max:2048';
             $rules[$side.'.branch'] = $rules[$side.'.platform'] = 'nullable|string|max:120';
         }
+        $rules['health_path'] = ['sometimes', 'required', 'string', 'max:160', 'regex:~\A/(?:[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*)?\z~'];
+        $rules['auto_wake'] = 'sometimes|boolean';
+        $rules['scheduled'] = 'sometimes|boolean';
         if ($id) {
             $rules['version'] = 'required|integer|min:1';
         }
         $validator = Validator::make($request->all(), $rules);
         if ($validator->fails()) {
-            return to_route($id ? 'website.edit' : 'website.create', $id ? [$id] : [])->withErrors($validator)->withInput($request->only('name', 'frontend', 'backend', 'parent_id', 'version'));
+            return to_route($id ? 'website.edit' : 'website.create', $id ? [$id] : [])->withErrors($validator)->withInput($request->only('name', 'frontend', 'backend', 'parent_id', 'version', 'auto_wake', 'scheduled', 'health_path'));
         }
         $data = $validator->validated();
         $current = $id ? $vault->find($id) : [];
+        foreach (['auto_wake', 'scheduled', 'health_path'] as $option) {
+            $data[$option] ??= $current[$option] ?? ($option === 'health_path' ? '/api/v1/health' : true);
+        }
         if (isset($data['parent_id'])) {
             $groups = $vault->groups($vault->all());
             abort_unless(isset($groups[$data['parent_id']]), 422);

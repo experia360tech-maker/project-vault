@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'vault' => ['email' => env('VAULT_EMAIL', 'superadmin@360.in'), 'uri' => env('MONGODB_URI'), 'database' => env('MONGODB_DATABASE')],
+    'vault' => ['abasthan_host' => env('VAULT_ABASTHAN_HOST'), 'email' => env('VAULT_EMAIL', 'superadmin@360.in'), 'uri' => env('MONGODB_URI'), 'database' => env('MONGODB_DATABASE')],
 
     /*
     |--------------------------------------------------------------------------

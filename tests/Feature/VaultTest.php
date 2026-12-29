@@ -39,7 +39,7 @@ class VaultTest extends TestCase
         $this->post('/unlock', ['email' => 'superadmin@360.in', 'password' => 'fixture-only-secret'])->assertRedirect('/projects');
         $data = ['parent' => 'Studio', 'name' => 'Demo', 'frontend' => ['url' => 'https://example.test', 'branch' => 'main', 'platform' => 'Pages'], 'accounts' => [['role' => 'Editor', 'login' => 'demo@example.test', 'password' => ' private value ']]];
         $this->post('/projects', $data)->assertRedirect('/projects');
-        $this->get('/projects')->assertOk()->assertSee('Studio')->assertSee('demo@example.test')->assertDontSee('private value');
+        $this->get('/projects')->assertOk()->assertSee('Studio')->assertSee('demo@example.test')->assertSee('Copy email')->assertSee('Copy password')->assertDontSee('private value');
         $row = (new Client(config('services.vault.uri')))->selectCollection($this->database, 'projects')->findOne();
         $this->assertStringNotContainsString('private value', $row->payload);
         $project = app(Vault::class)->all()[0];
@@ -62,7 +62,7 @@ class VaultTest extends TestCase
         $this->artisan('vault:examples')->assertSuccessful();
         $this->artisan('vault:examples')->assertSuccessful();
         $this->assertCount(8, app(Vault::class)->all());
-        $this->withSession(['owner' => Vault::fingerprint()])->get('/projects')->assertOk()->assertSee('Ecommerce')->assertSee('vendor@glowerora.test');
+        $this->withSession(['owner' => Vault::fingerprint()])->get('/projects')->assertOk()->assertSee('Ecommerce')->assertSee('vendor@glowerora.test')->assertSee('Set password')->assertDontSee('Copy password');
         $this->post('/projects', ['frontend' => ['url' => 'javascript:bad'], 'accounts' => [['password' => 'hidden']]])->assertSessionHasErrors(['name', 'frontend.url', 'accounts.0.role'])->assertSessionMissing('_old_input.accounts');
     }
 

@@ -11,12 +11,20 @@
 @foreach($parents as $key=>$group)<option value="{{ $key }}" @selected(old('parent_id',$active)===$key)>{{ $group['name'] }}</option>@endforeach
 </select></label></div>
 @foreach(['frontend','backend'] as $side)
-<section><b>{{ ucfirst($side) }}</b><div class="grid">
+<section id="{{ $side }}"><b>{{ ucfirst($side) }}</b><div class="grid">
 @foreach(['url'=>'URL','branch'=>'Git branch','platform'=>'Hosting platform'] as $field=>$label)
 <label>{{ $label }}<input type="{{ $field==='url'?'url':'text' }}" name="{{ $side }}[{{ $field }}]" value="{{ old($side.'.'.$field,$site[$side][$field]??'') }}"></label>
 @endforeach
 </div></section>
 @endforeach
+<section><b>Backend wake-up</b>
+<p>Render backends support a custom health path. The configured Abasthan backend uses /api/v1/health only.</p>
+<label>Health path<input name="health_path" required maxlength="160" value="{{ old('health_path',$site['health_path']??'/api/v1/health') }}"></label>
+@foreach(['auto_wake'=>'Wake when I open the frontend','scheduled'=>'Include in parent schedules'] as $field=>$label)
+<input type="hidden" name="{{ $field }}" value="0">
+<label style="margin-top:12px"><input type="checkbox" name="{{ $field }}" value="1" @checked(old($field,$site[$field]??true))> {{ $label }}</label>
+@endforeach
+</section>
 <button class="primary">Save website</button> <a class="action" href="{{ route('projects',['group'=>$active]) }}">Cancel</a>
 </form>
 @if($site)

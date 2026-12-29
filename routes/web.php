@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\MonitorController;
 use App\Http\Controllers\VaultController;
 use App\Http\Middleware\Unlocked;
 use Illuminate\Support\Facades\Route;
@@ -22,4 +23,10 @@ Route::controller(VaultController::class)->group(function (): void {
         Route::post('/projects/{id}/reveal/{account}', 'reveal')->name('reveal');
         Route::post('/lock', 'lock')->name('lock');
     });
+});
+
+Route::middleware(Unlocked::class)->controller(MonitorController::class)->group(function (): void {
+    Route::post('/monitor/run', 'run')->middleware('throttle:30,1')->name('monitor.run');
+    Route::get('/monitor/status', 'status')->name('monitor.status');
+    Route::post('/monitor/schedule/{group}', 'schedule')->name('monitor.schedule');
 });

@@ -15,6 +15,7 @@
 <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
 <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
 <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20H4zM14 6l4 4"/></symbol>
+<symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></symbol>
 </defs></svg>
 @isset($projects)
 <aside id="sidebar">
@@ -52,14 +53,23 @@
 @if(session('message'))<p class="success" role="status">{{ session('message') }}</p>@endif
 @include(['projects'=>'overview','website'=>'website','role'=>'role','parent'=>'parent-form'][$page])
 <script>
+async function loadPassword(url) {
+    const response = await fetch(url, {
+        method: 'POST',
+        cache: 'no-store',
+        headers: {'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'Accept': 'application/json'}
+    })
+    if (!response.ok || response.redirected) throw Error('Password unavailable')
+    const {password} = await response.json()
+    if (typeof password !== 'string') throw Error('Password unavailable')
+    return password
+}
 async function reveal(button){
  const out=button.nextElementSibling
  if(button.textContent==='Hide'){out.textContent='';button.textContent='Reveal';return}
  button.disabled=true
  try{
- const response=await fetch(button.dataset.url,{method:'POST',headers:{'X-CSRF-TOKEN':document.querySelector('meta[name=csrf-token]').content,'Accept':'application/json'}})
- if(!response.ok||response.redirected)throw Error()
- out.textContent=(await response.json()).password
+ out.textContent=await loadPassword(button.dataset.url)
  button.textContent='Hide'
  setTimeout(()=>{out.textContent='';button.textContent='Reveal'},15000)
  }catch{out.textContent='Unlock again and retry.'}finally{button.disabled=false}

@@ -73,7 +73,18 @@ main>a+h1{margin-top:18px}
 .edit{color:#63756b;background:transparent}
 .roles{padding:5px 26px 18px 76px;background:#f8faf7}
 .login-row{padding:13px 0;font-size:13px;border-bottom:1px solid var(--line)}
-.login-row b{min-width:125px}
+.identifier{display:block;color:#52645b;margin-top:2px;user-select:all}
+.copy-actions{display:flex;gap:8px;flex-wrap:wrap}
+.copy-actions .copy,.roles .copy-actions .action{margin:0;font-size:13px;padding:9px 12px;gap:6px}
+.copy svg{width:16px;height:16px}
+.copy:disabled{opacity:.6;cursor:progress}
+.copy-notice:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%);padding:13px 21px;background:#102f29;color:white;font-size:14px;font-weight:600;border-radius:14px;width:max-content;max-width:90vw;z-index:6;box-shadow:0 6px 30px #102f2933}
+.deployment .missing{font-weight:500;color:#536d62}
+.panel section:target{background:#f4f9eb;scroll-margin-top:24px}
+@media(max-width:1050px){
+.login-row .copy-actions{flex-basis:100%;order:3}
+.copy-actions .copy,.roles .copy-actions .action{flex:1;padding:10px 5px;font-size:12px}
+}
 .roles .action{margin-top:13px;font-size:13px;padding:7px 12px}
 #empty{padding:40px;text-align:center}
 .panel{padding:clamp(20px,3vw,34px);margin:24px 0}
@@ -147,7 +158,7 @@ nav a,.crumb{display:none}
 .deployment{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-width:0}
 .mobile{display:inline!important;min-width:66px;font-size:12px;color:var(--muted)}
 .roles{padding-inline:16px}
-.login-row b{flex-basis:100%}
+
 input:not([type=checkbox]),select{font-size:16px}
 }
 </style>

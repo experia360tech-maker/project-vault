@@ -1,8 +1,10 @@
 <?php
 
+use App\BackendMonitor;
 use App\Vault;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
 
 Artisan::command('vault:password', function (): int {
@@ -29,3 +31,6 @@ Artisan::command('vault:examples', function (Vault $vault): void {
     }
     $this->info('Sample projects added. Existing entries preserved.');
 });
+
+Schedule::call(fn () => app(BackendMonitor::class)->scheduleDue())->name('vault:scheduled-wakes')->everyMinute();
+Schedule::call(fn () => app(BackendMonitor::class)->process())->name('vault:check-backends')->everyTwoSeconds();
