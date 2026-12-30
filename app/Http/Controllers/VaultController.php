@@ -14,6 +14,14 @@ use Illuminate\View\View;
 
 class VaultController extends Controller
 {
+    private const GITHUB_RULES = ['nullable', 'string', 'max:255', 'regex:~\Ahttps://github\.com/[a-z0-9][a-z0-9-]*/(?!\.{1,2}/?\z)[a-z0-9_.-]+/?\z~i'];
+
+    private const PROJECT_RULES = [
+        'github' => self::GITHUB_RULES,
+        'domain_expiry' => 'nullable|date_format:Y-m-d',
+        'hosting_expiry' => 'nullable|date_format:Y-m-d',
+    ];
+
     public function unlock(Request $request, Vault $vault): RedirectResponse
     {
         $owner = $vault->owner();
@@ -61,12 +69,37 @@ class VaultController extends Controller
 
         $schedule = $active && $page === 'projects' ? app(BackendMonitor::class)->settings($active) : null;
 
-        return view('vault', compact('schedule', 'projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
+        $reminders = [];
+        if ($page === 'projects') {
+            $today = now('Asia/Kolkata')->startOfDay();
+            $cutoff = $today->copy()->addDays(30)->toDateString();
+            foreach (['parent' => $parents, 'website' => $projects] as $type => $items) {
+                foreach ($items as $key => $item) {
+                    $group = $type === 'parent' ? $key : Vault::groupKey($item);
+                    if ($active !== null && $active !== $group) {
+                        continue;
+                    }
+                    foreach (['domain_expiry' => 'Domain', 'hosting_expiry' => 'Hosting'] as $field => $label) {
+                        $date = $item[$field] ?? null;
+                        if ($date && $date <= $cutoff) {
+                            $days = (int) $today->diffInDays($today->copy()->setDateFrom($date), false);
+                            $reminders[] = [
+                                'date' => $date, 'days' => $days, 'label' => $label, 'name' => $item['name'],
+                                'url' => route($type.'.edit', $type === 'parent' ? $key : $item['id']),
+                            ];
+                        }
+                    }
+                }
+            }
+            $reminders = collect($reminders)->sortBy('date');
+        }
+
+        return view('vault', compact('reminders', 'schedule', 'projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
     }
 
     public function parent(Request $request, Vault $vault, ?string $id = null): RedirectResponse
     {
-        $data = $request->validate(['name' => 'required|string|max:80', 'version' => 'required|integer|min:0']);
+        $data = $request->validate(self::PROJECT_RULES + ['notes' => 'nullable|string|max:5000', 'name' => 'required|string|max:80', 'version' => 'required|integer|min:0']);
         $parents = $vault->groups($vault->all());
         abort_if($id !== null && ! isset($parents[$id]), 404);
         foreach ($parents as $key => $group) {
@@ -75,7 +108,9 @@ class VaultController extends Controller
             }
         }
         $key = $id ?? (string) Str::uuid();
-        $vault->writeGroup($key, $data['name'], (int) $data['version']);
+        $notes = array_key_exists('notes', $data) ? $data['notes'] : ($parents[$key]['notes'] ?? null);
+        $details = array_intersect_key($data + ($parents[$key] ?? []), self::PROJECT_RULES);
+        $vault->writeGroup($key, $data['name'], (int) $data['version'], $notes, $details);
 
         return to_route('projects', ['group' => $key])->with('message', 'Parent saved.');
     }
@@ -99,7 +134,8 @@ class VaultController extends Controller
 
     public function save(Request $request, Vault $vault, ?string $id = null): RedirectResponse
     {
-        $rules = ['parent_id' => 'sometimes|required|string|max:64', 'parent' => 'sometimes|required|string|max:80', 'name' => 'required|string|max:120', 'accounts' => 'sometimes|array|max:40', 'accounts.*' => 'array:role,login,password,clear', 'accounts.*.role' => 'required|string|max:60', 'accounts.*.login' => 'required|string|max:180', 'accounts.*.password' => 'nullable|string|max:500', 'accounts.*.clear' => 'sometimes|accepted'];
+        $details = self::PROJECT_RULES + ['frontend_github' => self::GITHUB_RULES, 'backend_github' => self::GITHUB_RULES];
+        $rules = $details + ['notes' => 'nullable|string|max:5000', 'parent_id' => 'sometimes|required|string|max:64', 'parent' => 'sometimes|required|string|max:80', 'name' => 'required|string|max:120', 'accounts' => 'sometimes|array|max:40', 'accounts.*' => 'array:role,login,password,clear', 'accounts.*.role' => 'required|string|max:60', 'accounts.*.login' => 'required|string|max:180', 'accounts.*.password' => 'nullable|string|max:500', 'accounts.*.clear' => 'sometimes|accepted'];
         foreach (['frontend', 'backend'] as $side) {
             $rules[$side] = 'sometimes|array:url,branch,platform';
             $rules[$side.'.url'] = 'nullable|string|url:http,https|max:2048';
@@ -113,10 +149,14 @@ class VaultController extends Controller
         }
         $validator = Validator::make($request->all(), $rules);
         if ($validator->fails()) {
-            return to_route($id ? 'website.edit' : 'website.create', $id ? [$id] : [])->withErrors($validator)->withInput($request->only('name', 'frontend', 'backend', 'parent_id', 'version', 'auto_wake', 'scheduled', 'health_path'));
+            return to_route($id ? 'website.edit' : 'website.create', $id ? [$id] : [])->withErrors($validator)->withInput($request->only('github', 'frontend_github', 'backend_github', 'domain_expiry', 'hosting_expiry', 'notes', 'name', 'frontend', 'backend', 'parent_id', 'version', 'auto_wake', 'scheduled', 'health_path'));
         }
         $data = $validator->validated();
         $current = $id ? $vault->find($id) : [];
+        $data += array_intersect_key($current, $details);
+        if (! array_key_exists('notes', $data)) {
+            $data['notes'] = $current['notes'] ?? null;
+        }
         foreach (['auto_wake', 'scheduled', 'health_path'] as $option) {
             $data[$option] ??= $current[$option] ?? ($option === 'health_path' ? '/api/v1/health' : true);
         }

@@ -74,7 +74,8 @@ class Vault
             $groups[$key]['count']++;
         }
         foreach ($this->parents->find() as $row) {
-            $groups[$row->_id] = ['name' => Crypt::decryptString($row->name), 'count' => $groups[$row->_id]['count'] ?? 0, 'version' => $row->version];
+            $details = isset($row->details) ? json_decode(Crypt::decryptString($row->details), true, flags: JSON_THROW_ON_ERROR) : [];
+            $groups[$row->_id] = $details + ['name' => Crypt::decryptString($row->name), 'notes' => isset($row->notes) ? Crypt::decryptString($row->notes) : null, 'count' => $groups[$row->_id]['count'] ?? 0, 'version' => $row->version];
         }
 
         return collect($groups)->sortBy('name', SORT_NATURAL | SORT_FLAG_CASE)->all();
@@ -85,9 +86,10 @@ class Vault
         return $site['parent_id'] ?? hash('sha256', $site['parent']);
     }
 
-    public function writeGroup(string $key, string $name, int $version): void
+    /** @param array{github?: ?string, domain_expiry?: ?string, hosting_expiry?: ?string} $details */
+    public function writeGroup(string $key, string $name, int $version, ?string $notes, array $details): void
     {
-        $values = ['name' => Crypt::encryptString($name), 'version' => $version + 1];
+        $values = ['details' => Crypt::encryptString(json_encode($details, JSON_THROW_ON_ERROR)), 'name' => Crypt::encryptString($name), 'notes' => $notes === null ? null : Crypt::encryptString($notes), 'version' => $version + 1];
         if (! $version) {
             abort_unless($this->parents->updateOne(['_id' => $key], ['$setOnInsert' => $values], ['upsert' => true])->getUpsertedCount(), 409);
 

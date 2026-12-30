@@ -1,24 +1,47 @@
 <div class="row title">
     <div class="grow">
+        <div class="eyebrow">{{ $active?'Parent project':now('Asia/Kolkata')->format('l, j F Y') }}</div>
         <h1>{{ $active?$parents[$active]['name']:'Dashboard' }}</h1>
-        <p>{{ $active?'Manage websites and logins in this project.':'Your projects, deployments and role logins.' }}</p>
+
     </div>
+    @if(!$active)<a class="action" href="{{ route('parent.create') }}"><svg><use href="#folder"/></svg>New parent</a>@endif
+    @if(isset($parents[$active]['github']))<a class="action" href="{{ $parents[$active]['github'] }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>@endif
     @if($active)<a class="action" href="{{ route('parent.edit',$active) }}">Edit parent</a>@endif
     <a class="action primary" href="{{ route('website.create',['group'=>$active]) }}"><svg><use href="#plus"/></svg>Add website</a>
 </div>
+@if($active && ($parents[$active]['notes']??null)!==null)
+<details class="project-notes"><summary>Parent notes</summary><div>{{ $parents[$active]['notes'] }}</div></details>
+@endif
 @if(!$active)
-<div class="stats">
+<div class="stats" role="group" aria-label="Vault totals">
     @foreach([['folder','Parent projects',count($parents)],['globe','Websites',count($projects)],['key','Role logins',$logins]] as [$icon,$title,$total])
-    <div class="stat"><svg><use href="#{{ $icon }}"/></svg><div><small>{{ $title }}</small><strong>{{ $total }}</strong></div></div>
+    <div class="stat"><svg><use href="#{{ $icon }}"/></svg><div><strong>{{ $total }}</strong><small>{{ $title }}</small></div></div>
     @endforeach
 </div>
+@endif
+@if(count($reminders))
+<section class="renewals">
+    <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0"/></svg>Expiry reminders ({{ count($reminders) }})</h2>
+    @foreach($reminders as $reminder)
+    <a class="row" href="{{ $reminder['url'] }}">
+        <span class="grow">{{ $reminder['name'] }} · {{ $reminder['label'] }}</span>
+        <time datetime="{{ $reminder['date'] }}">{{ $reminder['date'] }}</time>
+        <b @class(['urgent'=>$reminder['days']<=7])>{{ match(true) {
+            $reminder['days']<0 => 'Expired',
+            $reminder['days']===0 => 'Expires today',
+            $reminder['days']===1 => 'Expires tomorrow',
+            default => 'Expires in '.$reminder['days'].' days',
+        } }}</b>
+    </a>
+    @endforeach
+</section>
 @endif
 @include('monitor')
 <div class="sites">
     <div class="row toolbar">
         <h2 class="grow">Websites <span id="count"></span></h2>
         <label class="search"><svg><use href="#search-icon"/></svg>
-        <input id="search" type="search" placeholder="Search websites or logins" aria-label="Search websites, branches or logins"></label>
+        <input id="search" type="search" placeholder="Search websites or logins…" aria-label="Search websites, branches or logins"></label>
     </div>
     <div class="columns headings"><span>Website</span><span>Frontend</span><span>Backend</span><span>Logins</span><span></span></div>
     @foreach($projects as $project)
@@ -28,7 +51,9 @@
         <div class="columns">
             <div class="row identity">
                 <span class="tile">{{ mb_strtoupper(mb_substr($project['name'],0,2)) }}</span>
-                <div class="grow"><strong>{{ $project['name'] }}</strong><small>{{ $parents[$groupKey]['name'] }}</small></div>
+                <div class="grow"><strong>{{ $project['name'] }}</strong><small>{{ $parents[$groupKey]['name'] }}</small>
+                @if(isset($project['github']))<a class="repo" href="{{ $project['github'] }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>@endif
+                </div>
             </div>
             @foreach(['frontend','backend'] as $side)
             <div class="deployment">
@@ -39,6 +64,7 @@
                 <a class="missing" href="{{ route('website.edit',$project['id']) }}#{{ $side }}">＋ Add URL</a>
                 @endif
                 @if(!empty($project[$side]['branch']))<small>{{ $project[$side]['branch'] }}</small>@endif
+                @if(isset($project[$side.'_github']))<a class="repo" href="{{ $project[$side.'_github'] }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>@endif
                 @if($side==='backend')
                 <div class="api-controls">
                     <button type="button" class="api-result" title="View last 10 checks">Loading…</button>
@@ -52,6 +78,9 @@
             </button>
             <a class="edit" title="Edit website" aria-label="Edit {{ $project['name'] }}" href="{{ route('website.edit',$project['id']) }}"><svg><use href="#edit-icon"/></svg></a>
         </div>
+        @if(isset($project['notes']))
+        <details class="project-notes"><summary>Website notes</summary><div>{{ $project['notes'] }}</div></details>
+        @endif
         <div id="roles-{{ $loop->index }}" class="roles" hidden>
             @foreach($project['accounts'] as $key=>$item)
             <div class="row login-row">
@@ -75,7 +104,11 @@
         </div>
     </section>
     @endforeach
-    <p id="empty" hidden>No websites found.</p>
+    <div id="empty" hidden>
+        <svg aria-hidden="true"><use href="#globe"/></svg>
+        <h2>{{ ($active?$parents[$active]['count']:count($projects))?'No matches':'No websites yet' }}</h2>
+        <p>{{ ($active?$parents[$active]['count']:count($projects))?'Try another website, branch or login.':'Add a website to track its deployments and logins here.' }}</p>
+    </div>
 </div>
 <div class="copy-notice" role="status" aria-live="polite"></div>
 <script>

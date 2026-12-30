@@ -1,7 +1,7 @@
 <section class="monitor">
     <div class="row">
         <div class="grow">
-            <h2>Backend health</h2>
+            <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Backend health</h2>
             <small>{{ $active?$parents[$active]['name']:'All parent projects' }} · Last recorded results</small>
         </div>
         @if($active)
@@ -13,6 +13,7 @@
         <button type="button" data-batch="check" disabled>Check status</button>
         <button type="button" data-batch="wake" class="primary" disabled>Wake up all</button>
     </div>
+    <div class="health-bar" aria-hidden="true"></div>
     <div class="row totals" aria-live="polite"></div>
     <small id="monitor-note" role="status">Checking saved results…</small>
 </section>
@@ -26,7 +27,19 @@
     <form method="dialog"><button>Close</button></form>
 </dialog>
 <style>
-.monitor{padding:22px 24px;background:white;border:1px solid var(--line);border-radius:18px;margin-bottom:24px}
+.monitor{padding:22px 24px;background:white;border:1px solid var(--line);border-radius:18px;margin-bottom:20px;box-shadow:var(--shadow)}
+.monitor h2{display:flex;gap:9px;align-items:center}
+.monitor h2 svg{color:var(--green);width:23px;height:23px}
+.monitor .grow{overflow-wrap:anywhere}
+.health-bar{display:flex;gap:3px;height:7px;border-radius:10px;overflow:hidden;margin-top:18px;background:#eff3ef}
+.health-bar i,.totals span:before{background:var(--signal,#bdcac4)}
+.totals span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px}
+.totals span{border-radius:20px}
+[data-health="Online"],[data-state="Online"]{--signal:#209465}
+[data-health="Pending"],[data-state="Pending"]{--signal:#e69317}
+[data-health="Failed"],[data-state="Failed"]{--signal:#db5943}
+[data-health="Unchecked"],[data-state="Unchecked"]{--signal:#84958f}
+#monitor-note{display:block;font-size:12px}
 .monitor .grow{min-width:170px}
 .totals{margin:16px 0 10px;gap:8px}
 .totals span,.api-result,.wake-one{font-size:12px;font-weight:600;padding:5px 9px;border-radius:8px;color:#50645e;background:#f1f4f2;border:0}
@@ -73,9 +86,17 @@ document.addEventListener('DOMContentLoaded',()=>{
         batches.forEach(button=>button.disabled=loading||!count||!!totals.Pending)
         batches[1].textContent = 'Wake up all ('+count+')'
         const badges = document.querySelector('.totals')
+        const bar = document.querySelector('.health-bar')
+        bar.replaceChildren()
         badges.replaceChildren()
         for(const [state,total] of Object.entries(totals)){
             if(!total && state==='Not configured')continue
+            if(total){
+                const segment = document.createElement('i')
+                segment.style.flex = total
+                segment.dataset.health = state
+                bar.append(segment)
+            }
             const badge = document.createElement('span')
             badge.dataset.state = state
             badge.textContent = total+' '+state

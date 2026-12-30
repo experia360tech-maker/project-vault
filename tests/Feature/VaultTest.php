@@ -93,6 +93,45 @@ class VaultTest extends TestCase
         $this->post('/projects', ['frontend' => ['url' => 'javascript:bad'], 'accounts' => [['password' => 'hidden']]])->assertSessionHasErrors(['name', 'frontend.url', 'accounts.0.role'])->assertSessionMissing('_old_input.accounts');
     }
 
+    public function test_repository_links_and_renewal_reminders_follow_project_scope_and_dates(): void
+    {
+        $this->travelTo(now('Asia/Kolkata')->setDate(2027, 1, 1)->startOfDay());
+        $vault = app(Vault::class);
+        $this->withSession(['owner' => $vault->owner()['fingerprint']]);
+        $this->post('/parents', ['version' => 0, 'name' => 'Team', 'github' => 'https://github.com/team/shared', 'domain_expiry' => '2027-01-31'])->assertRedirect();
+        $key = array_key_first($vault->groups([]));
+        $this->post('/projects', ['name' => 'Shop', 'parent_id' => $key, 'github' => 'https://github.com/team/shop', 'frontend_github' => 'https://github.com/team/ui', 'backend_github' => 'https://github.com/team/api', 'domain_expiry' => '2026-12-31', 'hosting_expiry' => '2027-01-01'])->assertRedirect();
+        $id = $vault->all()[0]['id'];
+        $this->post('/parents', ['version' => 0, 'name' => 'Other', 'hosting_expiry' => '2027-01-02'])->assertRedirect();
+        $this->get('/projects')->assertOk()->assertSee('Expires tomorrow');
+        $this->get('/projects?group='.$key)->assertOk()->assertSee('https://github.com/team/shared')->assertSee('https://github.com/team/shop')->assertSee('https://github.com/team/ui')->assertSee('https://github.com/team/api')->assertSeeInOrder(['Expired', 'Expires today', 'Expires in 30 days'])->assertDontSee('Expires tomorrow');
+        $this->get('/websites/'.$id.'/edit')->assertOk()->assertSee('https://github.com/team/api');
+        $this->get('/parents/'.$key.'/edit')->assertOk()->assertSee('2027-01-31');
+        $this->post('/projects/'.$id, ['version' => 1, 'name' => 'Shop', 'domain_expiry' => '2027-02-01', 'hosting_expiry' => '', 'github' => ''])->assertRedirect();
+        $this->post('/parents/'.$key, ['version' => 1, 'name' => 'Team', 'domain_expiry' => ''])->assertRedirect();
+        $this->get('/projects?group='.$key)->assertOk()->assertDontSee('Expiry reminders')->assertDontSee('https://github.com/team/shop')->assertSee('https://github.com/team/shared');
+        $this->post('/projects', ['name' => 'Bad', 'github' => 'https://github.com.example.org/a/b', 'backend_github' => 'javascript:bad', 'hosting_expiry' => '2027-02-30'])->assertSessionHasErrors(['github', 'backend_github', 'hosting_expiry']);
+    }
+
+    public function test_parent_and_website_notes_are_encrypted_escaped_and_clearable(): void
+    {
+        $vault = app(Vault::class);
+        $this->withSession(['owner' => $vault->owner()['fingerprint']]);
+        $this->post('/parents', ['version' => 0, 'name' => 'Team', 'notes' => 'Team instructions'])->assertRedirect();
+        $key = array_key_first($vault->groups([]));
+        $this->post('/projects', ['parent_id' => $key, 'name' => 'Shop', 'notes' => '<b>Shop instructions</b>'])->assertRedirect();
+        $id = $vault->all()[0]['id'];
+        $this->assertStringNotContainsString('Team instructions', $vault->database->parents->findOne(['_id' => $key])->notes);
+        $this->assertStringNotContainsString('Shop instructions', $vault->database->projects->findOne(['_id' => $id])->payload);
+        $this->get('/projects?group='.$key)->assertOk()->assertSee('Team instructions')->assertSee('<b>Shop instructions</b>')->assertDontSee('<b>Shop instructions</b>', false);
+        $this->get('/parents/'.$key.'/edit')->assertSee('Team instructions');
+        $this->get('/websites/'.$id.'/edit')->assertSee('<b>Shop instructions</b>');
+        $this->post('/parents/'.$key, ['version' => 1, 'name' => 'Team', 'notes' => ''])->assertRedirect();
+        $this->post('/projects/'.$id, ['version' => 1, 'name' => 'Shop', 'notes' => ''])->assertRedirect();
+        $this->assertNull($vault->groups([])[$key]['notes']);
+        $this->assertNull($vault->find($id)['notes']);
+    }
+
     public function test_separate_pages_preserve_logins_and_parent_membership(): void
     {
         $this->get('/websites/create')->assertRedirect('/');
