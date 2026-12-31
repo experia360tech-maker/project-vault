@@ -1,58 +1,93 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Project Vault
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Project Vault keeps related websites, deployment links, role logins, renewal dates and backend health results together. It uses Laravel 13, Blade and MongoDB.
 
-## About Laravel
+See [Features and roadmap](FEATURES.md) for the current feature list, limitations and proposed work.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Using the vault
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+1. Choose **New parent** to group related websites. Select the parent in the sidebar to see its websites, renewal reminders and monitoring schedule.
+2. Choose **Add website** to save frontend and backend URLs, hosting platforms, Git branches, repositories, expiry dates and notes. Save the website before adding role logins.
+3. Use the **eye** to read website details and the **pencil** to edit them. Expand the key button to see roles. Admins can copy a login or password without displaying the password.
+4. Open the **bell** for overdue renewals, renewals due within 30 days and failed backend checks. Select a backend status to see its recent history.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+To show an earlier Vercel deployment alongside the live domain, put the previous URL on its own line in website notes using this format.
 
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```text
+Previous Vercel URL: https://example-store.vercel.app
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+The live domain comes from the frontend URL field. The previous deployment link comes from the labeled note. Editing or removing that line changes what appears on the details page.
 
-## Contributing
+## Access
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Capability | Super admin | Viewer |
+| --- | --- | --- |
+| Browse projects, website details, notes and role names | Yes | Yes |
+| Search, filter, sort and view recorded health results | Yes | Yes |
+| See saved login identifiers or reveal and copy passwords | Yes | No |
+| Create, edit or delete records | Yes | No |
+| Run backend checks, wake services or edit schedules | Yes | No |
+| Block or unblock the viewer | Yes | No |
 
-## Code of Conduct
+**Notes are visible to viewers.** Keep passwords in the dedicated password fields. Website URLs and notes can be read by anyone with viewer access.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+On the dashboard, an admin can open **Viewer access** in the sidebar to see the existing viewer's email and status. Choose **Block viewer** to deny new sign-ins and revoke existing sessions on their next request. Blocking cannot erase information already displayed. **Unblock viewer** allows a fresh sign-in with the existing password.
 
-## Security Vulnerabilities
+The vault currently supports one owner and one viewer. The access control appears only when a viewer account exists. There is no viewer creation screen yet.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Keyboard shortcuts
 
-## License
+| Key | Action |
+| --- | --- |
+| `B` | Toggle navigation |
+| `T` | Switch light and dark themes |
+| `?` | Show available shortcuts |
+| `Esc` | Close a dialog or the mobile menu |
+| `/` | Focus website search on the dashboard |
+| `G` / `L` | Switch between grid and list layouts |
+| `N` | Open dashboard notifications |
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Local setup
+
+Use PHP 8.4 with the MongoDB extension, Composer and a reachable MongoDB server. For a fresh checkout, install dependencies and create a local environment file if one does not exist.
+
+```sh
+composer install
+test -f .env || cp .env.example .env
+```
+
+Set `MONGODB_URI` and `MONGODB_DATABASE` in `.env`. The example configuration points to local MongoDB on port 27017. Check the target database before creating accounts.
+
+**For a new, empty vault only**, generate an application key and create the first admin. Replace the example email and enter the password at the hidden prompt.
+
+```sh
+php artisan key:generate --no-interaction
+php artisan vault:create-admin admin@example.test
+```
+
+For an existing vault, restore its original `APP_KEY`. Replacing it can make encrypted records unreadable. Keep the key backed up separately from the database and keep credentials out of Git. The MongoDB owner takes precedence over the legacy owner password file.
+
+Start the web server and scheduler in separate terminals.
+
+```sh
+php artisan serve --host=127.0.0.1 --port=8018 --no-interaction
+```
+
+```sh
+php artisan schedule:work --no-interaction
+```
+
+Open the address printed by the web server. The scheduler processes backend checks and scheduled wakes. The optional [local launcher](start-local) runs both processes. If local MongoDB is offline, the launcher expects a machine-local executable at `storage/app/private/mongod`, which Git does not include.
+
+## Tests
+
+Use an isolated MongoDB test server. The feature tests create and drop randomly named test databases. Set `VAULT_TEST_URI` to override the default local connection.
+
+```sh
+php artisan test --compact --no-interaction
+```
+
+## Render deployment
+
+[render.yaml](render.yaml) defines the Docker service. [start-render](start-render) starts Apache and the Laravel scheduler together. Configure `APP_KEY`, `MONGODB_URI` and `MONGODB_DATABASE` in the service environment. The health check uses `/up`. Scheduled work requires a running worker and pauses when the service sleeps.
