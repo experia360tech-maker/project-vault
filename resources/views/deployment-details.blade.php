@@ -68,7 +68,7 @@
 .deployment-details .expiry-details{border-top:1px solid var(--line);padding-top:18px;margin:0 0 16px}
 .expiry-badge{display:inline-block;background:var(--soft);padding:3px 10px;border-radius:20px;font-size:12px;font-weight:600}
 .expiry-details time{margin-right:8px;font-variant-numeric:tabular-nums}
-[data-expiry-status="Active"]{background:#daf5e6;color:#145f42}
+[data-expiry-status="Active"]{background:#d1fae5;color:#065f46}
 [data-expiry-status="Due soon"]{background:#fff1cc;color:#74440b}
 [data-expiry-status="Expired"],[data-expiry-status="Expires today"]{background:#ffe3dc;color:#933523}
 @media(max-width:740px){

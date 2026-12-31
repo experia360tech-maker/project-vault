@@ -62,37 +62,37 @@
     </form>
 </dialog>
 <style>
-#schedule-open span{border-radius:16px;background:#eef1ef;color:#57645e;padding:2px 9px;font-size:12px}
-#schedule-open [data-on="1"]{background:#dff5e5;color:#11634e}
-#schedule{padding:0;width:min(510px,95vw);max-height:94dvh;border:0;box-shadow:0 24px 80px #061d1855}
-.schedule-head{background:linear-gradient(95deg,#123d33 38%,#275a49);color:white;padding:21px 26px}
-.schedule-head small{color:#d8f69e;font-weight:600;letter-spacing:.4px}
+#schedule-open span{border-radius:16px;background:#f1f5f9;color:#475569;padding:2px 9px;font-size:12px}
+#schedule-open [data-on="1"]{background:#d1fae5;color:#065f46}
+#schedule{padding:0;width:min(510px,95vw);max-height:94dvh;border:0;box-shadow:0 24px 80px #0f172a55}
+.schedule-head{background:linear-gradient(95deg,#0f172a 38%,#4338ca);color:white;padding:21px 26px}
+.schedule-head small{color:#e0e7ff;font-weight:600;letter-spacing:.4px}
 .schedule-head h2{font-size:24px}
 .schedule-head button,.time-slot button{font-size:22px;padding:0;width:34px;height:34px;border:0}
 .schedule-head button{color:white;background:#ffffff1c;border-radius:50%}
 .schedule-body{padding:20px 26px}
 .schedule-switch,.schedule-line,.time-slot{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.schedule-switch{background:#f2f6ee;border-radius:14px;padding:15px;font-size:15px;cursor:pointer}
+.schedule-switch{background:#eef2ff;border-radius:14px;padding:15px;font-size:15px;cursor:pointer}
 .schedule-switch small,.worker-info small{display:block;font-weight:400;margin-top:3px}
-.schedule-switch input[type=checkbox]{appearance:none;margin:0;flex:none;width:46px;height:26px;border-radius:25px;background:#84928d;padding:3px;cursor:pointer}
-.schedule-switch input:checked{background:var(--green)}
+.schedule-switch input[type=checkbox]{appearance:none;margin:0;flex:none;width:46px;height:26px;border-radius:25px;background:#64748b;padding:3px;cursor:pointer}
+.schedule-switch input:checked{background:var(--primary)}
 .schedule-switch input:after{content:"";display:block;width:20px;height:20px;background:white;border-radius:50%;transition:transform .15s}
 .schedule-switch input:checked:after{transform:translateX(20px)}
 .schedule-line{margin:20px 0 9px;flex-wrap:wrap}
-.schedule-line button,#add-slot{border:0;color:var(--green);padding:4px 6px;font-size:13px}
+.schedule-line button,#add-slot{border:0;color:var(--accent);padding:4px 6px;font-size:13px}
 .weekdays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .weekdays label{position:relative}
 .weekdays input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .weekdays span{display:block;text-align:center;border-radius:10px;padding:10px 0;border:1px solid var(--line)}
-.weekdays input:checked+span{background:var(--green);color:white;border-color:var(--green)}
-.weekdays input:focus-visible+span{outline:3px solid #82d0b3}
+.weekdays input:checked+span{background:var(--primary);color:white;border-color:var(--accent)}
+.weekdays input:focus-visible+span{outline:3px solid #818cf8}
 .time-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .time-slot{border:1px solid var(--line);border-radius:10px;padding-right:5px;gap:0}
 #schedule input[type=time]{margin:0;border:0;min-width:0;height:40px}
 #add-slot{margin:8px 0}
 .worker-info{border-top:1px solid var(--line);padding-top:14px;margin-top:10px;font-size:13px}
-.worker-info b:before{content:"";display:inline-block;background:#d39637;border-radius:50%;width:8px;height:8px;margin-right:7px}
-.worker-info[data-recent="1"] b:before{background:#238b60}
+.worker-info b:before{content:"";display:inline-block;background:#f59e0b;border-radius:50%;width:8px;height:8px;margin-right:7px}
+.worker-info[data-recent="1"] b:before{background:#10b981}
 .schedule-footer{position:sticky;bottom:0;background:white;border-top:1px solid var(--line);padding:15px 26px}
 @media(max-width:460px){.schedule-body,.schedule-head,.schedule-footer{padding:16px}.weekdays{gap:3px}.weekdays span{font-size:11px}.time-grid{grid-template-columns:1fr}}
 </style>
