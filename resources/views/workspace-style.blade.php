@@ -134,7 +134,7 @@ dialog .row{justify-content:flex-end}
 dialog::backdrop{background:#0f172aa1;backdrop-filter:blur(5px)}
 .login{background:#fff}
 .login main{padding:18px;width:100%;min-height:100svh;display:grid;grid-template-columns:1.08fr 1fr;align-items:center}
-.scenery{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;border-radius:24px;padding:clamp(32px,4vw,74px);background:radial-gradient(ellipse at 90% 20%,#818cf855,transparent 53%),repeating-radial-gradient(ellipse at 110% 15%,transparent 0 28px,#ffffff0d 29px 30px),linear-gradient(155deg,#0f172a,#3730a3 54%,#101735);color:white}
+.scenery{align-self:stretch;display:flex;flex-direction:column;justify-content:space-between;border-radius:24px;padding:clamp(32px,4vw,74px);background:linear-gradient(0deg,#0f172af5,#0f172a26 52%,#0f172abb),linear-gradient(145deg,#818cf8,#4f46e5 55%,#1e1b4b),url('/ridge.svg') 56% center/cover;background-blend-mode:normal,color,normal;color:white}
 .scenery .brand{color:white}
 .scenery .mark{color:#c7d2fe}
 .scenery h2{font-size:clamp(44px,5vw,86px);letter-spacing:-.055em;line-height:1.02}
@@ -163,7 +163,7 @@ main{padding-top:26px}
 }
 @media(max-width:740px){
 .login main{display:block;padding:0}
-.scenery{height:195px;border-radius:0 0 28px 28px;padding:26px}
+.scenery{height:195px;border-radius:0 0 28px 28px;background-position:50% 55%;padding:26px}
 .scenery>div:last-child{display:none}
 article{width:min(86%,420px)}
 article h1{font-size:32px}
