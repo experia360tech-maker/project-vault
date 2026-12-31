@@ -3,6 +3,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>Project Vault</title>
+<script>
+function preference(key, value) {
+    try {
+        if (value !== undefined) localStorage.setItem('vault.' + key, value)
+        return localStorage.getItem('vault.' + key)
+    } catch { return null }
+}
+const root = document.documentElement
+root.dataset.theme = preference('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+root.classList.toggle('collapsed', preference('sidebar') === 'closed')
+</script>
 @include('workspace-style')
 </head><body class="{{ isset($projects)?'dashboard':'login' }}">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -14,27 +25,78 @@
 <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
 <symbol id="leave" viewBox="0 0 24 24"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></symbol>
 <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="eye-icon" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 <symbol id="edit-icon" viewBox="0 0 24 24"><path d="m4 16 13-13 4 4L8 20H4zM14 6l4 4"/></symbol>
 <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h1"/></symbol>
 </defs></svg>
 @isset($projects)
-<aside id="sidebar">
-<div class="brand"><svg class="mark"><use href="#logo"/></svg>Project Vault</div>
-<a class="side {{ !$active && $page==='projects'?'active':'' }}" href="{{ route('projects') }}"><svg><use href="#grid"/></svg>Dashboard</a>
-<a class="side {{ $page==='website'&&!$id?'active':'' }}" href="{{ route('website.create') }}"><svg><use href="#plus"/></svg>Add website</a>
-<h2>Parent projects</h2>
-@foreach($parents as $key=>$group)
-<a class="side {{ $active===$key?'active':'' }}" href="{{ route('projects',['group'=>$key]) }}"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6"><use href="#folder"/></svg>{{ $group['name'] }}<b>{{ $group['count'] }}</b></a>
-@endforeach
-<a class="side" href="{{ route('parent.create') }}"><svg><use href="#plus"/></svg>New parent</a>
-<div class="profile"><span class="avatar">SA</span><div>Super Admin<small>{{ request()->attributes->get('owner_email') }}</small></div></div>
+<aside id="sidebar" aria-label="Workspace navigation">
+    <a class="brand" href="{{ route('projects') }}"><svg class="mark"><use href="#logo"/></svg>Project Vault</a>
+    <div class="side-scroll">
+        <a class="side {{ !$active && $page==='projects'?'active':'' }}" href="{{ route('projects') }}"><svg><use href="#grid"/></svg>Dashboard</a>
+        @unless($readOnly)
+        <a class="side {{ $page==='website'&&!$id?'active':'' }}" href="{{ route('website.create') }}"><svg><use href="#globe"/></svg>Add website<svg class="add-mark"><use href="#plus"/></svg></a>
+        @endunless
+        <h2>Parent projects <span>{{ count($parents) }}</span></h2>
+        <div class="folders">
+            @foreach($parents as $key=>$group)
+            <a class="side {{ $active===$key?'active':'' }}" href="{{ route('projects',['group'=>$key]) }}">
+                <svg><use href="#folder"/></svg><span class="grow">{{ $group['name'] }}</span><b>{{ $group['count'] }}</b>
+            </a>
+            @endforeach
+        </div>
+        @unless($readOnly)
+        <a class="side new-parent" href="{{ route('parent.create') }}"><svg><use href="#plus"/></svg>New parent</a>
+        @endunless
+    </div>
+    @if($viewerAccess)
+    <button class="side viewer-access" aria-haspopup="dialog" aria-controls="viewer-dialog" onclick="document.getElementById('viewer-dialog').showModal()">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 6 0 0 1 16 0v2"/></svg>
+        Viewer access <b>{{ $viewerAccess['blocked']?'Blocked':'Active' }}</b>
+    </button>
+    @endif
+    <div class="profile"><span class="avatar">{{ $readOnly?'V':'SA' }}</span><div class="grow">{{ $readOnly?'Viewer':'Super Admin' }}<small>{{ request()->attributes->get('account_email') }}</small></div></div>
 </aside>
+<div class="drawer-shade" aria-hidden="true"></div>
 <div class="workspace">
-<header><nav>
-<button class="menu" aria-label="Toggle navigation" aria-controls="sidebar" aria-expanded="false" onclick="this.setAttribute('aria-expanded',document.body.classList.toggle('expanded'))">☰</button>
-<a href="{{ route('projects') }}">Workspace</a><span class="crumb">/</span>
-<b>{{ ['projects'=>$active?'Parent project':'Dashboard','role'=>'Role login','website'=>'Website','parent'=>'Parent project'][$page] }}</b>
-<button class="logout" onclick="document.getElementById('logout').showModal()"><svg><use href="#leave"/></svg>Sign out</button></nav></header>
+<header><nav aria-label="Workspace controls">
+    <button class="menu" aria-label="Toggle navigation" title="Toggle navigation (B)" aria-controls="sidebar" aria-expanded="false">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M10 4v16M6 8h1m-1 4h1"/></svg>
+    </button>
+    <a href="{{ route('projects') }}">Workspace</a>
+    <svg class="crumb" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+    <b>{{ ['projects'=>$active?$parents[$active]['name']:'Dashboard','role'=>'Role login','website'=>$site['name']??'Add website','parent'=>$active?$parents[$active]['name']:'New parent'][$page] }}</b>
+    <div class="utilities">
+        @if($page==='projects')
+        <button id="jump-search"><svg><use href="#search-icon"/></svg>Search websites<kbd>/</kbd></button>
+        @endif
+        <button id="help" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+            <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1M10 9h.1M14 9h.1M18 9h.1M6 12h.1M10 12h.1M14 12h.1M18 12h.1M9 15h6"/></svg>
+        </button>
+        <button id="theme" aria-label="Toggle dark mode" title="Toggle dark mode (T)">
+            <svg viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        </button>
+        @if($page==='projects')
+        <button id="bell" title="Notifications (N)" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20q2 2 4 0"/></svg><span id="alerts" @if(!count($reminders)) hidden @endif>{{ count($reminders) }}</span></button>
+        @endif
+    </div>
+    <button class="logout" aria-label="Sign out" title="Sign out" onclick="document.getElementById('logout').showModal()"><svg><use href="#leave"/></svg>Sign out</button>
+</nav></header>
+@if($viewerAccess)
+<dialog id="viewer-dialog" aria-labelledby="viewer-title">
+    <h2 id="viewer-title">Viewer access</h2>
+    <p><strong>{{ $viewerAccess['email'] }}</strong><br>Read-only · {{ $viewerAccess['blocked']?'Blocked':'Active' }}</p>
+    <p>{{ $viewerAccess['blocked']?'Unblocking allows this viewer to sign in again with their existing password.':'Blocking denies new sign-ins and revokes existing sessions on their next request.' }}</p>
+    <div class="row">
+        <form method="dialog"><button autofocus>Cancel</button></form>
+        <form method="post" action="{{ route('viewer.access') }}">
+            @csrf
+            <button name="blocked" value="{{ $viewerAccess['blocked']?0:1 }}" class="{{ $viewerAccess['blocked']?'primary':'danger' }}">{{ $viewerAccess['blocked']?'Unblock viewer':'Block viewer' }}</button>
+        </form>
+    </div>
+</dialog>
+@endif
 <dialog id="logout" aria-labelledby="confirm-title">
 <h2 id="confirm-title">Are you sure you want to sign out?</h2>
 <p>Any unsaved changes will be lost.</p>
@@ -51,8 +113,44 @@
 @if($errors->any())<p class="error" role="alert">{{ $errors->first() }}</p>@endif
 @isset($projects)
 @if(session('message'))<p class="success" role="status">{{ session('message') }}</p>@endif
-@include(['projects'=>'overview','website'=>'website','role'=>'role','parent'=>'parent-form'][$page])
+@include(['projects'=>'overview','website'=>request()->routeIs('website.show')?'website-details':'website','role'=>'role','parent'=>'parent-form'][$page])
+@include('workspace-controls')
+<div class="copy-notice" role="status" aria-live="polite"></div>
 <script>
+const notice = document.querySelector('.copy-notice')
+let dismissNotice
+function notifyCopy(message) {
+    clearTimeout(dismissNotice)
+    notice.textContent = message
+    dismissNotice = setTimeout(() => notice.textContent = '', 3000)
+}
+async function copyCredential(button) {
+    const row = button.closest('.login-row')
+    const isPassword = button.dataset.copy === 'password'
+    if (!navigator.clipboard) {
+        notifyCopy('Clipboard unavailable. Open the vault on localhost or HTTPS.')
+        return
+    }
+    button.disabled = true
+    try {
+        if (!isPassword) {
+            await navigator.clipboard.writeText(row.querySelector('.identifier').textContent)
+        } else if (window.ClipboardItem && navigator.clipboard.write) {
+            const text = loadPassword(button.dataset.url).then(value => new Blob([value], {type:'text/plain'}))
+            await navigator.clipboard.write([new ClipboardItem({'text/plain':text})])
+        } else {
+            await navigator.clipboard.writeText(await loadPassword(button.dataset.url))
+        }
+        notifyCopy(row.querySelector('b').textContent + ' · ' + button.textContent.trim().slice(5) + ' copied')
+    } catch {
+        notifyCopy('Copy failed. Check clipboard access or sign in again.')
+    } finally {
+        button.disabled = false
+    }
+}
+document.querySelectorAll('[data-copy]').forEach(button => {
+    button.onclick = () => copyCredential(button)
+})
 async function loadPassword(url) {
     const response = await fetch(url, {
         method: 'POST',

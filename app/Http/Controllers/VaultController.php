@@ -24,16 +24,30 @@ class VaultController extends Controller
 
     public function unlock(Request $request, Vault $vault): RedirectResponse
     {
-        $owner = $vault->owner();
+        $account = $vault->owner();
         $password = $request->input('password');
         $email = $request->input('email');
-        if (! is_string($email) || strcasecmp($email, $owner['email']) !== 0 || ! $owner['hash'] || ! is_string($password) || strlen($password) > 72 || ! Hash::check($password, $owner['hash'])) {
+        $viewer = is_string($email) && strcasecmp($email, $account['email']) !== 0;
+        if ($viewer) {
+            $account = $vault->viewer();
+        }
+        if (! $account || ! is_string($email) || strcasecmp($email, $account['email']) !== 0 || ! $account['hash'] || ! is_string($password) || strlen($password) > 72 || ! Hash::check($password, $account['hash'])) {
             return to_route('home')->withErrors(['password' => 'Incorrect email or password.']);
         }
-        $request->session()->regenerate();
-        $request->session()->put('owner', $owner['fingerprint']);
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        $request->session()->put($viewer ? 'viewer' : 'owner', $account['fingerprint']);
 
         return to_route('projects');
+    }
+
+    public function updateViewerAccess(Request $request, Vault $vault): RedirectResponse
+    {
+        $request->validate(['blocked' => 'required|boolean']);
+        $blocked = $request->boolean('blocked');
+        $vault->setViewerBlocked($blocked);
+
+        return to_route('projects')->with('message', $blocked ? 'Viewer blocked. Existing sessions revoked.' : 'Viewer unblocked. They can sign in again.');
     }
 
     public function lock(Request $request): RedirectResponse
@@ -46,7 +60,16 @@ class VaultController extends Controller
 
     public function index(Request $request, Vault $vault, ?string $id = null, ?string $account = null): View
     {
+        $readOnly = $request->attributes->get('read_only');
         $projects = $vault->all();
+        if ($readOnly) {
+            foreach ($projects as $index => $project) {
+                $projects[$index]['accounts'] = array_map(
+                    fn (array $account): array => ['role' => $account['role']],
+                    $project['accounts']
+                );
+            }
+        }
         $parents = $vault->groups($projects);
         $page = explode('.', $request->route()->getName())[0];
         $active = $request->query('group');
@@ -67,7 +90,7 @@ class VaultController extends Controller
         }
         $logins = collect($projects)->sum(fn (array $project): int => count($project['accounts']));
 
-        $schedule = $active && $page === 'projects' ? app(BackendMonitor::class)->settings($active) : null;
+        $schedule = ! $readOnly && $active && $page === 'projects' ? app(BackendMonitor::class)->settings($active) : null;
 
         $reminders = [];
         if ($page === 'projects') {
@@ -85,7 +108,9 @@ class VaultController extends Controller
                             $days = (int) $today->diffInDays($today->copy()->setDateFrom($date), false);
                             $reminders[] = [
                                 'date' => $date, 'days' => $days, 'label' => $label, 'name' => $item['name'],
-                                'url' => route($type.'.edit', $type === 'parent' ? $key : $item['id']),
+                                'url' => $readOnly
+                                    ? ($type === 'parent' ? route('projects', ['group' => $key]) : route('website.show', $item['id']))
+                                    : route($type.'.edit', $type === 'parent' ? $key : $item['id']),
                             ];
                         }
                     }
@@ -94,7 +119,9 @@ class VaultController extends Controller
             $reminders = collect($reminders)->sortBy('date');
         }
 
-        return view('vault', compact('reminders', 'schedule', 'projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
+        $viewerAccess = ! $readOnly && $page === 'projects' ? $vault->viewerAccess() : null;
+
+        return view('vault', compact('viewerAccess', 'readOnly', 'reminders', 'schedule', 'projects', 'parents', 'page', 'id', 'site', 'account', 'active', 'logins'));
     }
 
     public function parent(Request $request, Vault $vault, ?string $id = null): RedirectResponse

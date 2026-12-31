@@ -59,6 +59,41 @@ class Vault
         return ['email' => $email, 'hash' => $hash, 'fingerprint' => hash('sha256', $email.'|'.$hash)];
     }
 
+    /** @return array{email:string,hash:string,fingerprint:string}|null */
+    public function viewer(): ?array
+    {
+        $viewer = $this->admins->findOne(['_id' => 'viewer', 'role' => 'viewer']);
+        if (! $viewer || ($viewer->blocked ?? false)) {
+            return null;
+        }
+
+        return [
+            'email' => $viewer->email,
+            'hash' => $viewer->password_hash,
+            'fingerprint' => hash('sha256', 'viewer|'.$viewer->email.'|'.$viewer->password_hash.'|'.($viewer->access_version ?? 0)),
+        ];
+    }
+
+    /** @return array{email:string,blocked:bool}|null */
+    public function viewerAccess(): ?array
+    {
+        $viewer = $this->admins->findOne(
+            ['_id' => 'viewer', 'role' => 'viewer'],
+            ['projection' => ['email' => 1, 'blocked' => 1]]
+        );
+
+        return $viewer ? ['email' => $viewer->email, 'blocked' => $viewer->blocked ?? false] : null;
+    }
+
+    public function setViewerBlocked(bool $blocked): void
+    {
+        $result = $this->admins->updateOne(
+            ['_id' => 'viewer', 'role' => 'viewer', 'blocked' => ['$ne' => $blocked]],
+            ['$set' => ['blocked' => $blocked], '$inc' => ['access_version' => 1]]
+        );
+        abort_unless($result->getMatchedCount(), 409);
+    }
+
     private function decode(object $row): array
     {
         return ['id' => $row->_id, 'version' => $row->version] + json_decode(Crypt::decryptString($row->payload), true, flags: JSON_THROW_ON_ERROR)

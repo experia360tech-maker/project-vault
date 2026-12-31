@@ -1,5 +1,8 @@
 <a href="{{ route('projects',['group'=>$active]) }}">← Back to websites</a>
 <h1>{{ $site?'Edit website':'Add website' }}</h1>
+@if($site)
+@include('deployment-details')
+@endif
 @if(!$parents)
 <p>Create a parent project first.</p><a class="action primary" href="{{ route('parent.create') }}">New parent</a>
 @else
@@ -36,7 +39,10 @@
 <div class="panel">
 <div class="row"><b class="grow">Role logins</b><a class="action" href="{{ route('role.create',$id) }}">＋ Add role</a></div>
 @foreach($site['accounts'] as $key=>$item)
-<section class="row"><b>{{ $item['role'] }}</b><span class="grow">{{ $item['login'] }}</span><a href="{{ route('role.edit',[$id,$key]) }}">Edit login</a></section>
+<section class="row login-row">
+<div class="grow"><b>{{ $item['role'] }}</b><span class="identifier">{{ $item['login'] }}</span></div>
+@include('copy-actions',['websiteId'=>$id])
+<a href="{{ route('role.edit',[$id,$key]) }}">Edit login</a></section>
 @endforeach
 </div>
 <form action="{{ route('delete',$id) }}" method="post" onsubmit="return confirm('Delete this website and all its logins permanently?')">@csrf @method('DELETE')

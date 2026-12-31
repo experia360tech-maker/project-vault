@@ -11,14 +11,20 @@ class Unlocked
 {
     public function handle(Request $request, Closure $next): Response
     {
-        if (! $request->session()->has('owner')) {
+        $readOnly = $request->session()->has('viewer');
+        if (! $readOnly && ! $request->session()->has('owner')) {
             return redirect()->route('home');
         }
-        $owner = app(Vault::class)->owner();
-        if (! $owner['hash'] || $request->session()->get('owner') !== $owner['fingerprint']) {
+        $vault = app(Vault::class);
+        $account = $readOnly ? $vault->viewer() : $vault->owner();
+        if (! $account || ! $account['hash'] || $request->session()->get($readOnly ? 'viewer' : 'owner') !== $account['fingerprint']) {
             return redirect()->route('home');
         }
-        $request->attributes->set('owner_email', $owner['email']);
+        if ($readOnly) {
+            abort_unless($request->routeIs('projects', 'website.show', 'monitor.status', 'lock'), 403);
+        }
+        $request->attributes->set('read_only', $readOnly);
+        $request->attributes->set('account_email', $account['email']);
         $response = $next($request);
         $response->headers->set('Cache-Control', 'private, no-store');
         $response->headers->set('Referrer-Policy', 'no-referrer');

@@ -4,20 +4,22 @@
             <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg>Backend health</h2>
             <small>{{ $active?$parents[$active]['name']:'All parent projects' }} · Last recorded results</small>
         </div>
-        @if($active)
+        @if($active && !$readOnly)
         <button type="button" id="schedule-open" aria-haspopup="dialog" aria-controls="schedule">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v5m10-5v5M3 11h18m-14 4h2m4 0h2"/></svg>
             Schedule <span data-on="{{ (int)$schedule['enabled'] }}">{{ $schedule['enabled']?'On':'Off' }}</span>
         </button>
         @endif
+        @unless($readOnly)
         <button type="button" data-batch="check" disabled>Check status</button>
         <button type="button" data-batch="wake" class="primary" disabled>Wake up all</button>
+        @endunless
     </div>
     <div class="health-bar" aria-hidden="true"></div>
     <div class="row totals" aria-live="polite"></div>
     <small id="monitor-note" role="status">Checking saved results…</small>
 </section>
-@if($active)
+@if($active && !$readOnly)
 @include('wake-schedule')
 @endif
 <dialog id="history" aria-labelledby="history-name">
@@ -79,12 +81,15 @@ document.addEventListener('DOMContentLoaded',()=>{
             button.textContent = item.pending?(item.retrying?'Retrying…':'Checking…'):item.expired?'Expired':(latest?.error || state) + (latest?.code?' '+latest.code:'')
             button.title = latest?summary(latest):'View check history'
             const wake = card.querySelector('.wake-one')
-            wake.hidden = !item.available
-            wake.disabled = item.pending || loading
+            if (wake) {
+                wake.hidden = !item.available
+                wake.disabled = item.pending || loading
+            }
         }
+        document.dispatchEvent(new Event('health-updated'))
         const count = cards.length-totals['Not configured']
         batches.forEach(button=>button.disabled=loading||!count||!!totals.Pending)
-        batches[1].textContent = 'Wake up all ('+count+')'
+        if (batches.length) batches[1].textContent = 'Wake up all ('+count+')'
         const badges = document.querySelector('.totals')
         const bar = document.querySelector('.health-bar')
         bar.replaceChildren()
@@ -102,7 +107,11 @@ document.addEventListener('DOMContentLoaded',()=>{
             badge.textContent = total+' '+state
             badges.append(badge)
         }
+        @if($readOnly)
+        note.textContent = 'Select a status for history.'
+        @else
         note.textContent = totals.Pending?'Waiting for health responses. Cold starts can take over a minute.': 'Select a status for history. Both actions contact the API.'+(totals['Not configured']?' Check the backend host and health path in Edit website.':'')
+        @endif
         clearTimeout(timer)
         timer = setTimeout(refresh,totals.Pending?3000:60000)
     }
@@ -119,6 +128,7 @@ document.addEventListener('DOMContentLoaded',()=>{
             draw()
         }catch{
             note.textContent='Status unavailable. Retrying…'
+            document.querySelector('#failures').textContent = note.textContent
             timer=setTimeout(refresh,15000)
         }
     }
@@ -149,7 +159,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     batches.forEach(button=>button.onclick=()=>run(button.dataset.batch))
     for(const card of cards){
-        card.querySelector('.wake-one').onclick=()=>run('wake',card)
+        card.querySelector('.wake-one')?.addEventListener('click',()=>run('wake',card))
         card.querySelector('[data-auto-wake]')?.addEventListener('click',()=>{
             const item=results[card.dataset.site]
             if(item?.available!==false&&!item?.pending)run('launch',card)

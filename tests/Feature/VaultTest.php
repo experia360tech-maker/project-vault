@@ -157,4 +157,71 @@ class VaultTest extends TestCase
         $this->post($url.'/roles/'.$account, ['version' => 4, 'login' => 'member', 'role' => 'Manager', 'remove' => 1])->assertRedirect();
         $this->assertSame([], $vault->find($id)['accounts']);
     }
+
+    public function test_viewer_can_read_sites_but_cannot_manage_the_vault_or_access_credentials(): void
+    {
+        $vault = app(Vault::class);
+        $email = 'viewer@example.test';
+        $password = 'viewer-fixture';
+        $vault->database->vault_admins->insertOne([
+            '_id' => 'viewer', 'role' => 'viewer', 'email' => $email, 'password_hash' => Hash::make($password),
+        ]);
+        $vault->save('shop', [
+            'name' => 'Shop', 'parent_id' => 'team', 'parent' => 'Team', 'domain_expiry' => '2020-01-01',
+            'accounts' => ['admin' => ['role' => 'Manager', 'login' => 'private-login', 'password' => 'private-password']],
+        ]);
+
+        $this->post('/unlock', ['email' => $email, 'password' => 'incorrect'])->assertSessionHasErrors('password');
+        $this->withSession(['owner' => $vault->owner()['fingerprint']])
+            ->post('/unlock', compact('email', 'password'))->assertRedirect('/projects')->assertSessionMissing('owner');
+
+        foreach (['/projects', '/projects?group=team', '/websites/shop'] as $url) {
+            $this->get($url)->assertOk()->assertSee('Viewer')->assertSee('Shop')->assertSee('Manager')
+                ->assertDontSee('private-login')->assertDontSee('private-password')->assertDontSee('Copy password')
+                ->assertDontSee('Add website')->assertDontSee('Edit website')->assertDontSee('Add role')
+                ->assertDontSee('data-batch="wake"', false)->assertDontSee('/websites/shop/edit');
+        }
+        $this->getJson('/monitor/status?scope=all')->assertOk();
+        foreach (['/websites/create', '/websites/shop/edit', '/parents/create', '/parents/team/edit', '/websites/shop/roles/create', '/websites/shop/roles/admin/edit'] as $url) {
+            $this->get($url)->assertForbidden();
+        }
+        foreach (['/projects', '/projects/shop', '/projects/shop/reveal/admin', '/parents', '/parents/team', '/websites/shop/roles', '/websites/shop/roles/admin', '/monitor/run', '/monitor/schedule/team'] as $url) {
+            $this->postJson($url, ['version' => 1])->assertForbidden();
+        }
+        $this->delete('/projects/shop', ['version' => 1])->assertForbidden();
+        $this->assertSame(1, $vault->find('shop')['version']);
+        $this->post('/lock')->assertRedirect('/');
+        $this->get('/projects')->assertRedirect('/');
+        $this->post('/unlock', compact('email', 'password'))->assertRedirect('/projects');
+        $vault->database->vault_admins->deleteOne(['_id' => 'viewer']);
+        $this->get('/projects')->assertRedirect('/');
+    }
+
+    public function test_only_owner_can_block_and_restore_viewer_access_without_restoring_old_sessions(): void
+    {
+        $vault = app(Vault::class);
+        $email = 'viewer@example.test';
+        $password = 'viewer-fixture';
+        $vault->database->vault_admins->insertOne([
+            '_id' => 'viewer', 'role' => 'viewer', 'email' => $email, 'password_hash' => Hash::make($password),
+        ]);
+        $owner = $vault->owner()['fingerprint'];
+        $this->post('/unlock', compact('email', 'password'))->assertRedirect('/projects');
+        $session = session('viewer');
+        $this->get('/projects')->assertDontSee('Viewer access');
+        $this->post('/viewer/access', ['blocked' => 1])->assertForbidden();
+        $this->post('/lock')->assertRedirect('/');
+        $this->withSession(['owner' => $owner])->get('/projects')->assertSee($email)->assertSee('Block viewer');
+        $this->post('/viewer/access', ['blocked' => 1])->assertRedirect('/projects');
+        $this->get('/projects')->assertSee('Unblock viewer');
+        $this->post('/lock');
+        $this->withSession(['viewer' => $session])->get('/projects')->assertRedirect('/');
+        $this->post('/unlock', compact('email', 'password'))->assertSessionHasErrors('password');
+        $this->flushSession();
+        $this->withSession(['owner' => $owner])->post('/viewer/access', ['blocked' => 0])->assertRedirect('/projects');
+        $this->post('/lock');
+        $this->withSession(['viewer' => $session])->get('/projects')->assertRedirect('/');
+        $this->post('/unlock', compact('email', 'password'))->assertRedirect('/projects');
+        $this->get('/projects')->assertOk()->assertSee('Viewer');
+    }
 }

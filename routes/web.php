@@ -11,6 +11,7 @@ Route::controller(VaultController::class)->group(function (): void {
     Route::middleware(Unlocked::class)->group(function (): void {
         Route::get('/projects', 'index')->name('projects');
         Route::get('/websites/create', 'index')->name('website.create');
+        Route::get('/websites/{id}', 'index')->name('website.show');
         Route::get('/websites/{id}/edit', 'index')->name('website.edit');
         Route::get('/websites/{id}/roles/create', 'index')->name('role.create');
         Route::get('/websites/{id}/roles/{account}/edit', 'index')->name('role.edit');
@@ -21,6 +22,7 @@ Route::controller(VaultController::class)->group(function (): void {
         Route::post('/projects/{id?}', 'save')->name('save');
         Route::delete('/projects/{id}', 'delete')->name('delete');
         Route::post('/projects/{id}/reveal/{account}', 'reveal')->name('reveal');
+        Route::post('/viewer/access', 'updateViewerAccess')->name('viewer.access');
         Route::post('/lock', 'lock')->name('lock');
     });
 });

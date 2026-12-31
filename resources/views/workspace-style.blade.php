@@ -66,7 +66,7 @@ main>a+h1{margin-top:18px}
 .search{position:relative;width:min(325px,100%)}
 .search svg{position:absolute;left:13px;top:11px;color:#687970}
 #search{margin:0;padding:10px 14px 10px 41px;background:#fbfcfa}
-.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.3fr) 85px 38px;gap:20px;align-items:center;padding:16px 24px}
+.columns{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.3fr) 85px 84px;gap:20px;align-items:center;padding:16px 24px}
 .headings{font-size:11px;text-transform:uppercase;letter-spacing:1.1px;font-weight:650;color:#65736b;background:#f6f8f5;padding-block:12px;border-top:1px solid var(--line)}
 .card{border-top:1px solid #e9ede8}
 .card .columns:hover,.card .columns:focus-within{background:#f6faf6;box-shadow:inset 3px 0 #218565}
@@ -175,7 +175,7 @@ nav a,.crumb{display:none}
 .title .action{padding-inline:10px;font-size:13px}
 .renewals .grow{flex-basis:100%}
 .toolbar h2{flex-basis:100%}
-.columns{grid-template-columns:minmax(0,1fr) 68px 32px}
+.columns{grid-template-columns:minmax(0,1fr) 68px 84px}
 .stat small{font-size:11px}
 .stat strong{font-size:25px}
 .toolbar{padding:17px}
@@ -185,7 +185,7 @@ nav a,.crumb{display:none}
 .identity{gap:9px}
 .tile{width:33px;height:33px;font-size:12px}
 .logins{grid-area:1/2}
-.edit{grid-area:1/3}
+.site-actions{grid-area:1/3}
 .deployment{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-width:0}
 .mobile{display:inline!important;min-width:66px;font-size:12px;color:var(--muted)}
 .roles{padding-inline:16px}
@@ -193,3 +193,5 @@ nav a,.crumb{display:none}
 input:not([type=checkbox]),select,textarea{font-size:16px}
 }
 </style>
+@include('dashboard-style')
+@include('navigation-style')
